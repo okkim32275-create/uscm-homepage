@@ -1,3 +1,5 @@
+/* 사내전산(Supabase) 공개 anon 키 — 문의 접수 함수(inquiry_submit)만 호출 가능, 공개되어도 되는 키 */
+var INQ_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2c3BqaWhxYWZkYm55bHdueXV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDk0MDIsImV4cCI6MjEwODEyNTQwMn0.oeCb6gkwG7S8_NbnMaX6TtRJD0_Z7pSlzaqV3G0TOGA';
 /* USCM 사이트 공통 스크립트 */
 (function () {
   'use strict';
@@ -148,6 +150,15 @@
       };
 
       btn.disabled = true; btn.textContent = '전송 중...';
+      // 사내전산 문의함으로도 접수 (2026-12-09) — 실패해도 메일 접수는 그대로 진행
+      try {
+        fetch('https://rvspjihqafdbnylwnyuu.supabase.co/rest/v1/rpc/inquiry_submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'apikey': INQ_KEY, 'Authorization': 'Bearer ' + INQ_KEY },
+          body: JSON.stringify({ p_kind: fd.get('문의구분'), p_name: fd.get('이름'), p_phone: fd.get('연락처'), p_email: email, p_message: fd.get('문의내용'), p_hp: fd.get('_honey') || null }),
+          keepalive: true
+        }).catch(function () {});
+      } catch (x) {}
       fetch(form.action, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
