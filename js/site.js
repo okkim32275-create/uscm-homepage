@@ -150,28 +150,35 @@ var INQ_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJl
       };
 
       btn.disabled = true; btn.textContent = '전송 중...';
-      // 사내전산 문의함으로도 접수 (2026-12-09) — 실패해도 메일 접수는 그대로 진행
-      try {
-        fetch('https://rvspjihqafdbnylwnyuu.supabase.co/rest/v1/rpc/inquiry_submit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'apikey': INQ_KEY, 'Authorization': 'Bearer ' + INQ_KEY },
-          body: JSON.stringify({ p_kind: fd.get('문의구분'), p_name: fd.get('이름'), p_phone: fd.get('연락처'), p_email: email, p_message: fd.get('문의내용'), p_hp: fd.get('_honey') || null }),
-          keepalive: true
-        }).catch(function () {});
-      } catch (x) {}
-      fetch(form.action, {
+      // 접수 경로 2곳: 사내전산 문의함(Supabase) + 메일(FormSubmit)
+      // 둘 중 한 곳이라도 성공하면 접수 완료로 안내 (2026-12-10 수정)
+      var toOffice = fetch('https://rvspjihqafdbnylwnyuu.supabase.co/rest/v1/rpc/inquiry_submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': INQ_KEY, 'Authorization': 'Bearer ' + INQ_KEY },
+        body: JSON.stringify({ p_kind: fd.get('문의구분'), p_name: fd.get('이름'), p_phone: fd.get('연락처'), p_email: email, p_message: fd.get('문의내용'), p_hp: fd.get('_honey') || null }),
+        keepalive: true
+      }).then(function (r) { return r.ok; }).catch(function () { return false; });
+
+      var toMail = fetch(form.action, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify(payload)
       }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {
-          if (res.ok && String(res.j.success) !== 'false') {
+          var ok = res.ok && String(res.j.success) !== 'false';
+          if (!ok && window.console) console.warn('[문의 메일 발송 실패]', res.j && res.j.message);
+          return ok;
+        })
+        .catch(function (e) { if (window.console) console.warn('[문의 메일 발송 오류]', e); return false; });
+
+      Promise.all([toOffice, toMail])
+        .then(function (r) {
+          if (r[0] || r[1]) {
             form.reset();
             show('ok', '문의가 접수되었습니다. 빠르게 연락드리겠습니다.');
-          } else { throw new Error(res.j && res.j.message); }
-        })
-        .catch(function () {
-          show('err', '전송에 실패했습니다. 잠시 후 다시 시도하시거나 ceo@uscm.co.kr 로 메일 부탁드립니다.');
+          } else {
+            show('err', '전송에 실패했습니다. 잠시 후 다시 시도하시거나 ceo@uscm.co.kr 로 메일 부탁드립니다.');
+          }
         })
         .finally(function () { btn.disabled = false; btn.textContent = '작성'; });
     });
