@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var TRACK = {
-    ga4: '',                    // GA4 측정 ID (예: G-XXXXXXXXXX)
+    ga4: 'G-BRDT445TQZ',        // GA4 측정 ID (속성: USCM 홈페이지, okkim32275@gmail.com)
     ads: 'AW-18199446554',      // 구글광고 계정 태그
     adsLeadLabel: '',           // 구글광고 '홈페이지 문의' 전환 라벨 (AW-…/여기 부분)
     naverWa: ''                 // 네이버 프리미엄 로그분석 공통키 (s_로 시작)
