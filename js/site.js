@@ -146,23 +146,37 @@
       };
 
       btn.disabled = true; btn.textContent = '전송 중...';
-      // 서버(/api/inquiry)가 사내전산 문의함 저장 + 메일 발송을 함께 처리
-      fetch('/api/inquiry', {
+      var src = data.source || {};
+      var srcLine = Object.keys(src).map(function (k) { return k + '=' + src[k]; }).join(' | ') || '(정보 없음)';
+      // 1) 사내전산 문의함 저장 (서버 함수, 유입 정보 포함)
+      var toOffice = fetch('/api/inquiry', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify(data)
-      }).then(function (r) { return r.json().catch(function () { return {}; }); })
-        .then(function (res) {
-          if (res && res.ok) {
+      }).then(function (r) { return r.json().then(function (j) { return !!(j && j.ok); }); })
+        .catch(function () { return false; });
+      // 2) 메일 발송 (ceo@uscm.co.kr — 사본 전달은 메일함 자동전달 규칙에서 처리)
+      var toMail = fetch(form.getAttribute('data-mail'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          _subject: '[USCM 홈페이지 문의] ' + data.kind + ' / ' + data.name,
+          _template: 'table', _replyto: data.email,
+          '문의구분': data.kind, '이름': data.name, '연락처': data.phone, '이메일': data.email,
+          '문의내용': data.message, '유입경로': srcLine, '접수페이지': location.href
+        })
+      }).then(function (r) { return r.json().then(function (j) { return r.ok && String(j.success) !== 'false'; }); })
+        .catch(function () { return false; });
+
+      Promise.all([toOffice, toMail])
+        .then(function (r) {
+          if (r[0] || r[1]) {
             if (window.uscmTrack) window.uscmTrack.lead(data.kind);
             form.reset();
             show('ok', '문의가 접수되었습니다. 빠르게 연락드리겠습니다.');
           } else {
             show('err', '전송에 실패했습니다. 잠시 후 다시 시도하시거나 ceo@uscm.co.kr 로 메일 부탁드립니다.');
           }
-        })
-        .catch(function () {
-          show('err', '전송에 실패했습니다. 잠시 후 다시 시도하시거나 ceo@uscm.co.kr 로 메일 부탁드립니다.');
         })
         .finally(function () { btn.disabled = false; btn.textContent = '작성'; });
     });
