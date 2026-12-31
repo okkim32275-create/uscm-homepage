@@ -63,9 +63,11 @@ async function sendMail(d, source, env) {
       },
       body: JSON.stringify(payload)
     });
-    const j = await r.json().catch(() => ({}));
-    return r.ok && String(j.success) !== 'false';
-  } catch (e) { return false; }
+    const t = await r.text();
+    let j = {}; try { j = JSON.parse(t); } catch (e) {}
+    const ok = r.ok && String(j.success) !== 'false';
+    return { ok, why: ok ? '' : `${r.status} ${(j.message || t).slice(0, 160)}` };
+  } catch (e) { return { ok: false, why: String(e).slice(0, 160) }; }
 }
 
 export async function onRequestPost({ request, env }) {
@@ -82,8 +84,9 @@ export async function onRequestPost({ request, env }) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return json({ ok: false, error: 'email' }, 400);
 
   const source = cleanSource(body.source);
-  const [office, mail] = await Promise.all([saveToOffice(d, source), sendMail(d, source, env)]);
-  return json({ ok: office || mail, office, mail }, office || mail ? 200 : 502);
+  const [office, m] = await Promise.all([saveToOffice(d, source), sendMail(d, source, env)]);
+  const mail = m.ok;
+  return json({ ok: office || mail, office, mail, mail_note: m.why || undefined }, office || mail ? 200 : 502);
 }
 
 export function onRequest() {
