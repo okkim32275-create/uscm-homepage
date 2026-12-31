@@ -34,8 +34,11 @@ async function saveToOffice(d, source) {
     // 사내전산 DB에 p_source(jsonb) 칸이 생기기 전에는 유입 정보 없이 저장
     let r = await call({ ...base, p_source: source });
     if (!r.ok && (r.status === 404 || r.status === 400)) r = await call(base);
-    return r.ok;
-  } catch (e) { return false; }
+    const t = await r.text();
+    let j = null; try { j = JSON.parse(t); } catch (e) {}
+    const ok = r.ok && !(j && j.ok === false);
+    return { ok, why: ok ? '' : `${r.status} ${t.slice(0, 200)}` };
+  } catch (e) { return { ok: false, why: String(e).slice(0, 200) }; }
 }
 
 export async function onRequestPost({ request }) {
@@ -52,8 +55,9 @@ export async function onRequestPost({ request }) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return json({ ok: false, error: 'email' }, 400);
 
   const source = cleanSource(body.source);
-  const office = await saveToOffice(d, source);
-  return json({ ok: office }, office ? 200 : 502);
+  const r = await saveToOffice(d, source);
+  // 실패해도 200으로 응답 (502는 Cloudflare가 오류 화면으로 바꿔버림)
+  return json({ ok: r.ok, note: r.why || undefined });
 }
 
 export function onRequest() {
