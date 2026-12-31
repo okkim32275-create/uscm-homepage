@@ -7,7 +7,7 @@
     ga4: 'G-BRDT445TQZ',        // GA4 측정 ID (속성: USCM 홈페이지, okkim32275@gmail.com)
     ads: 'AW-18199446554',      // 구글광고 계정 태그
     adsLeadLabel: 'Yf0RCISLjNkdEJqIluZD',           // 구글광고 '홈페이지 문의' 전환 라벨 (AW-…/여기 부분)
-    naverWa: ''                 // 네이버 프리미엄 로그분석 공통키 (s_로 시작)
+    naverWa: ''                 // 네이버 애즈 '전환 추적 관리' 공통 인증키 (s_로 시작) — 검수 후 입력
   };
 
   /* ---------- 구글 태그 (GA4 + 구글광고) ---------- */
@@ -59,10 +59,10 @@
   }
   function capture() {
     var ls = store(); if (!ls || readFirst()) return;
-    var q = new URLSearchParams(location.search), data = {}, has = false;
+    var q = new URLSearchParams(location.search), data = {};
     PARAMS.forEach(function (k) {
       var v = q.get(k);
-      if (v) { data[k] = v.slice(0, 300); has = true; }
+      if (v) data[k] = v.slice(0, 300);
     });
     var ref = document.referrer || '';
     var external = ref && ref.indexOf(location.host) === -1;

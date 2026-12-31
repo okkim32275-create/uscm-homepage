@@ -109,7 +109,7 @@
     });
   });
 
-  /* ---------- 문의 폼 → 이메일 발송 ---------- */
+  /* ---------- 문의 폼 → 사내전산 저장 + 메일 발송 (둘 중 하나만 성공해도 접수) ---------- */
   var form = document.getElementById('contactForm');
   if (form) {
     try {
@@ -141,8 +141,7 @@
 
       var data = {
         kind: fd.get('문의구분'), name: fd.get('이름'), phone: fd.get('연락처'),
-        email: email, message: fd.get('문의내용'), hp: fd.get('_honey') || '',
-        source: (window.uscmTrack && window.uscmTrack.attribution()) || {}
+        email: email, message: fd.get('문의내용'),         source: (window.uscmTrack && window.uscmTrack.attribution()) || {}
       };
 
       btn.disabled = true; btn.textContent = '전송 중...';
@@ -159,7 +158,7 @@
         .then(function (r) { return r.status === 404 ? callOffice(base) : r; })
         .then(function (r) { return r.ok; })
         .catch(function () { return false; });
-      // 2) 메일 발송 (ceo@uscm.co.kr — 사본 전달은 메일함 자동전달 규칙에서 처리)
+      // 2) 메일 발송 (FormSubmit → ceo@uscm.co.kr)
       var toMail = fetch(form.getAttribute('data-mail'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
