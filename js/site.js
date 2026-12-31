@@ -1,5 +1,3 @@
-/* 사내전산(Supabase) 공개 anon 키 — 문의 접수 함수(inquiry_submit)만 호출 가능, 공개되어도 되는 키 */
-var INQ_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2c3BqaWhxYWZkYm55bHdueXV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDk0MDIsImV4cCI6MjEwODEyNTQwMn0.oeCb6gkwG7S8_NbnMaX6TtRJD0_Z7pSlzaqV3G0TOGA';
 /* USCM 사이트 공통 스크립트 */
 (function () {
   'use strict';
@@ -114,6 +112,11 @@ var INQ_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJl
   /* ---------- 문의 폼 → 이메일 발송 ---------- */
   var form = document.getElementById('contactForm');
   if (form) {
+    try {
+      var pre = new URLSearchParams(location.search).get('type');
+      var sel = form.querySelector('[name="문의구분"]');
+      if (pre && sel) for (var oi = 0; oi < sel.options.length; oi++) if (sel.options[oi].value === pre) sel.selectedIndex = oi;
+    } catch (x) {}
     var msg = form.querySelector('.form-msg');
     var btn = form.querySelector('.submit-btn');
     function show(type, text) { msg.className = 'form-msg ' + type; msg.textContent = text; }
@@ -136,49 +139,30 @@ var INQ_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJl
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { show('err', '이메일 형식을 확인해 주세요.'); return; }
       if (!form.querySelector('#agree').checked) { show('err', '개인정보 수집 및 이용에 동의해 주세요.'); return; }
 
-      var payload = {
-        _subject: '[USCM 홈페이지 문의] ' + fd.get('문의구분') + ' / ' + fd.get('이름'),
-        _template: 'table',
-        _replyto: email,
-        _cc: 'okkim322@naver.com', // 대표 네이버 메일로도 사본 발송(앱 알림용)
-        '문의구분': fd.get('문의구분'),
-        '이름': fd.get('이름'),
-        '연락처': fd.get('연락처'),
-        '이메일': email,
-        '문의내용': fd.get('문의내용'),
-        '접수페이지': location.href
+      var data = {
+        kind: fd.get('문의구분'), name: fd.get('이름'), phone: fd.get('연락처'),
+        email: email, message: fd.get('문의내용'), hp: fd.get('_honey') || '',
+        source: (window.uscmTrack && window.uscmTrack.attribution()) || {}
       };
 
       btn.disabled = true; btn.textContent = '전송 중...';
-      // 접수 경로 2곳: 사내전산 문의함(Supabase) + 메일(FormSubmit)
-      // 둘 중 한 곳이라도 성공하면 접수 완료로 안내 (2026-12-10 수정)
-      var toOffice = fetch('https://rvspjihqafdbnylwnyuu.supabase.co/rest/v1/rpc/inquiry_submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'apikey': INQ_KEY, 'Authorization': 'Bearer ' + INQ_KEY },
-        body: JSON.stringify({ p_kind: fd.get('문의구분'), p_name: fd.get('이름'), p_phone: fd.get('연락처'), p_email: email, p_message: fd.get('문의내용'), p_hp: fd.get('_honey') || null }),
-        keepalive: true
-      }).then(function (r) { return r.ok; }).catch(function () { return false; });
-
-      var toMail = fetch(form.action, {
+      // 서버(/api/inquiry)가 사내전산 문의함 저장 + 메일 발송을 함께 처리
+      fetch('/api/inquiry', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
-      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        body: JSON.stringify(data)
+      }).then(function (r) { return r.json().catch(function () { return {}; }); })
         .then(function (res) {
-          var ok = res.ok && String(res.j.success) !== 'false';
-          if (!ok && window.console) console.warn('[문의 메일 발송 실패]', res.j && res.j.message);
-          return ok;
-        })
-        .catch(function (e) { if (window.console) console.warn('[문의 메일 발송 오류]', e); return false; });
-
-      Promise.all([toOffice, toMail])
-        .then(function (r) {
-          if (r[0] || r[1]) {
+          if (res && res.ok) {
+            if (window.uscmTrack) window.uscmTrack.lead(data.kind);
             form.reset();
             show('ok', '문의가 접수되었습니다. 빠르게 연락드리겠습니다.');
           } else {
             show('err', '전송에 실패했습니다. 잠시 후 다시 시도하시거나 ceo@uscm.co.kr 로 메일 부탁드립니다.');
           }
+        })
+        .catch(function () {
+          show('err', '전송에 실패했습니다. 잠시 후 다시 시도하시거나 ceo@uscm.co.kr 로 메일 부탁드립니다.');
         })
         .finally(function () { btn.disabled = false; btn.textContent = '작성'; });
     });

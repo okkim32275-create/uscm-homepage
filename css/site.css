@@ -659,7 +659,7 @@ body.menu-open .m-menu { transform: none; }
   margin: 0 auto;
   padding: 170px 20px 120px;
 }
-.faq-section h2 {
+.faq-section h1, .faq-section h2 {
   text-align: center;
   font-size: 52px;
   font-weight: 800;
@@ -953,7 +953,7 @@ body.menu-open .m-menu { transform: none; }
   .mobile-br { display: block; }
 
   .faq-section { padding: 130px 20px 80px; }
-  .faq-section h2 { font-size: 36px; margin-bottom: 45px; }
+  .faq-section h1, .faq-section h2 { font-size: 36px; margin-bottom: 45px; }
   .faq-question { font-size: 17px; padding: 22px 5px; }
   .faq-answer { font-size: 15px; padding: 0 5px; }
   .faq-item.active .faq-answer { padding: 0 5px 22px; }
@@ -980,4 +980,43 @@ body.menu-open .m-menu { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .p-flow { animation-duration: 40s; }
   [data-aos] { transition: none !important; }
+}
+
+/* 화면에는 안 보이고 검색엔진·스크린리더만 읽는 텍스트 */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* ---------- 상품 페이지 ---------- */
+.svc-hero .p-text .svc-eyebrow { color: var(--main-color); font-family: 'Montserrat', sans-serif; font-size: 16rem; font-weight: 700; letter-spacing: 4rem; margin-bottom: 20rem; }
+.svc-hero .p-text .svc-cta { display: inline-flex; margin-top: 40rem; background: var(--main-color); color: #000 !important; }
+.s-grid .s-item { cursor: default; }
+.s-fit { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20rem; margin-top: 50rem; }
+.s-fit li {
+  position: relative;
+  padding: 30rem 30rem 30rem 64rem;
+  border-radius: 7rem;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: rgba(255, 255, 255, .04);
+  color: #fff; font-size: 19rem; font-weight: 600; line-height: 1.5;
+}
+.s-fit li::before {
+  content: '✓';
+  position: absolute; left: 28rem; top: 29rem;
+  color: var(--main-color); font-weight: 800;
+}
+.s-faq { width: 100%; margin-top: 40rem; border-top: 1px solid rgba(255, 255, 255, .18); }
+.s-faq .faq-question { font-size: 19rem; }
+.s-others { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10rem 22rem; margin-top: 60rem; font-size: 15rem; }
+.s-others span { color: rgba(255, 255, 255, .45); }
+.s-others a { color: rgba(255, 255, 255, .8); border-bottom: 1px solid rgba(255, 255, 255, .25); }
+.s-others a:hover { color: var(--main-color); border-color: var(--main-color); }
+.footer-svc { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-bottom: 14px; }
+.footer-svc a { color: rgba(255, 255, 255, .65); font-size: 13px; }
+.footer-svc a:hover { color: var(--main-color); }
+@media (max-width: 991px) { .s-fit { grid-template-columns: 1fr; } }
+@media (max-width: 550px) {
+  .s-fit li { font-size: 26rem; padding-left: 80rem; }
+  .s-fit li::before { left: 36rem; }
+  .s-faq .faq-question { font-size: 26rem; }
+  .s-others { font-size: 22rem; }
+  .svc-hero .p-text .svc-eyebrow { font-size: 22rem; }
 }
