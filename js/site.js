@@ -148,12 +148,16 @@
       btn.disabled = true; btn.textContent = '전송 중...';
       var src = data.source || {};
       var srcLine = Object.keys(src).map(function (k) { return k + '=' + src[k]; }).join(' | ') || '(정보 없음)';
-      // 1) 사내전산 문의함 저장 (서버 함수, 유입 정보 포함)
-      var toOffice = fetch('/api/inquiry', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(data)
-      }).then(function (r) { return r.json().then(function (j) { return !!(j && j.ok); }); })
+      // 1) 사내전산 문의함 저장 (Supabase RPC, 유입 정보 p_source 포함 — DB에 칸이 없으면 유입 정보 없이 재시도)
+      var INQ_URL = 'https://rvspjihqafdbnylwnyuu.supabase.co/rest/v1/rpc/inquiry_submit';
+      var INQ_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2c3BqaWhxYWZkYm55bHdueXV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDk0MDIsImV4cCI6MjEwODEyNTQwMn0.oeCb6gkwG7S8_NbnMaX6TtRJD0_Z7pSlzaqV3G0TOGA'; // 공개 anon 키(문의 접수 함수만 호출 가능)
+      var base = { p_kind: data.kind, p_name: data.name, p_phone: data.phone, p_email: data.email, p_message: data.message, p_hp: null };
+      function callOffice(body) {
+        return fetch(INQ_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': INQ_KEY, 'Authorization': 'Bearer ' + INQ_KEY }, body: JSON.stringify(body) });
+      }
+      var toOffice = callOffice(Object.assign({ p_source: src }, base))
+        .then(function (r) { return r.status === 404 ? callOffice(base) : r; })
+        .then(function (r) { return r.ok; })
         .catch(function () { return false; });
       // 2) 메일 발송 (ceo@uscm.co.kr — 사본 전달은 메일함 자동전달 규칙에서 처리)
       var toMail = fetch(form.getAttribute('data-mail'), {
