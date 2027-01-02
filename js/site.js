@@ -109,7 +109,7 @@
     });
   });
 
-  /* ---------- 문의 폼 → 사내전산 저장 + 메일 발송 (둘 중 하나만 성공해도 접수) ---------- */
+  /* ---------- 문의 폼 → 사내전산 저장 (메일 알림은 DB에서 발송) ---------- */
   var form = document.getElementById('contactForm');
   if (form) {
     try {
@@ -141,42 +141,35 @@
 
       var data = {
         kind: fd.get('문의구분'), name: fd.get('이름'), phone: fd.get('연락처'),
-        email: email, message: fd.get('문의내용'),         source: (window.uscmTrack && window.uscmTrack.attribution()) || {}
+        email: email, message: fd.get('문의내용'),
+        source: (window.uscmTrack && window.uscmTrack.attribution()) || {}
       };
 
       btn.disabled = true; btn.textContent = '전송 중...';
       var src = data.source || {};
-      var srcLine = Object.keys(src).map(function (k) { return k + '=' + src[k]; }).join(' | ') || '(정보 없음)';
-      // 1) 사내전산 문의함 저장 (Supabase RPC, 유입 정보 p_source 포함 — DB에 칸이 없으면 유입 정보 없이 재시도)
+      // 사내전산 문의함 저장 (Supabase RPC) — 저장되면 DB가 ceo@uscm.co.kr 로 메일 알림을 보냄
+      // 유입 정보(p_source)를 받는 함수가 없으면 유입 정보 없이 한 번 더 시도
       var INQ_URL = 'https://rvspjihqafdbnylwnyuu.supabase.co/rest/v1/rpc/inquiry_submit';
       var INQ_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2c3BqaWhxYWZkYm55bHdueXV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDk0MDIsImV4cCI6MjEwODEyNTQwMn0.oeCb6gkwG7S8_NbnMaX6TtRJD0_Z7pSlzaqV3G0TOGA'; // 공개 anon 키(문의 접수 함수만 호출 가능)
       var base = { p_kind: data.kind, p_name: data.name, p_phone: data.phone, p_email: data.email, p_message: data.message, p_hp: null };
       function callOffice(body) {
         return fetch(INQ_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': INQ_KEY, 'Authorization': 'Bearer ' + INQ_KEY }, body: JSON.stringify(body) });
       }
-      var toOffice = callOffice(Object.assign({ p_source: src }, base))
+      callOffice(Object.assign({ p_source: src }, base))
         .then(function (r) { return r.status === 404 ? callOffice(base) : r; })
-        .then(function (r) { return r.ok; })
-        .catch(function () { return false; });
-      // 2) 메일 발송 (FormSubmit → ceo@uscm.co.kr)
-      var toMail = fetch(form.getAttribute('data-mail'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({
-          _subject: '[USCM 홈페이지 문의] ' + data.kind + ' / ' + data.name,
-          _template: 'table', _replyto: data.email,
-          '문의구분': data.kind, '이름': data.name, '연락처': data.phone, '이메일': data.email,
-          '문의내용': data.message, '유입경로': srcLine, '접수페이지': location.href
-        })
-      }).then(function (r) { return r.json().then(function (j) { return r.ok && String(j.success) !== 'false'; }); })
-        .catch(function () { return false; });
-
-      Promise.all([toOffice, toMail])
         .then(function (r) {
-          if (r[0] || r[1]) {
+          return r.json().then(function (j) {
+            return { ok: r.ok && !(j && j.ok === false), msg: j && (j.message || j.error) };
+          }, function () { return { ok: r.ok }; });
+        })
+        .catch(function () { return { ok: false }; })
+        .then(function (res) {
+          if (res.ok) {
             if (window.uscmTrack) window.uscmTrack.lead(data.kind);
             form.reset();
             show('ok', '문의가 접수되었습니다. 빠르게 연락드리겠습니다.');
+          } else if (res.msg && /잠시 후/.test(res.msg)) {
+            show('err', res.msg);
           } else {
             show('err', '전송에 실패했습니다. 잠시 후 다시 시도하시거나 ceo@uscm.co.kr 로 메일 부탁드립니다.');
           }
